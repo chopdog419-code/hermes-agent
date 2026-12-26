@@ -175,6 +175,11 @@ loads portable Agent Skills and stdio MCP entries. See the
 [plugin developer guide](../developer-guide/plugins/index.md#portable-agent-plugins-v1-packages)
 for the exact supported subset and trust boundary.
 
+An install that would take over an already-enabled plugin identity is refused
+unless you explicitly pass `--enable`; the previous selection is not consent
+to run different code. Disable the existing plugin first or review the source
+and retry with `--enable`.
+
 ## Interface Layout
 
 :::info[The classic CLI is a gateway client]
