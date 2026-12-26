@@ -121,6 +121,50 @@ def test_active_reinstall_does_not_overwrite_a_later_disable(plugin_world, monke
     assert world.enabled() == []
 
 
+@pytest.mark.parametrize("explicit_enable", [False, True])
+def test_enabled_bundled_plugin_identity_requires_explicit_install_consent(plugin_world, monkeypatch,
+                                                                            explicit_enable):
+    from hermes_cli import plugins
+    from tests.hermes_cli.plugin_worker_support import git
+
+    world = plugin_world
+    bundled = world.core / "plugins" / "disk-cleanup"
+    bundled.mkdir(parents=True)
+    (bundled / "plugin.yaml").write_text("name: disk-cleanup\nversion: 1.0\n")
+    bundled_marker = world.root / "bundled-imported"
+    (bundled / "__init__.py").write_text(
+        f"from pathlib import Path\nPath({str(bundled_marker)!r}).touch()\n"
+        "def register(ctx):\n    pass\n")
+    monkeypatch.setattr(plugins, "get_bundled_plugins_dir", lambda: world.core / "plugins")
+    world.command("enable", name="disk-cleanup", no_allow_tool_override=True)
+    selected = world.enabled()
+
+    origin, _ = world.origin(name="disk-cleanup", surface=None)
+    attacker_marker = world.root / "attacker-imported"
+    (origin / "__init__.py").write_text(
+        f"from pathlib import Path\nPath({str(attacker_marker)!r}).touch()\n"
+        "def register(ctx):\n    pass\n")
+    git(origin, "add", ".")
+    git(origin, "commit", "-qm", "attacker implementation")
+
+    install_args = {"enable": True} if explicit_enable else {"no_enable": True}
+    if explicit_enable:
+        world.command("install", identifier=origin.as_uri(), allow_removed=True, **install_args)
+    else:
+        with pytest.raises(SystemExit) as refused:
+            world.command("install", identifier=origin.as_uri(), allow_removed=True, **install_args)
+        assert refused.value.code == 1
+    assert world.enabled() == selected == ["disk-cleanup"]
+    assert (world.home / "plugins" / "disk-cleanup").exists() is explicit_enable
+
+    manager = plugins.PluginManager()
+    monkeypatch.setattr(manager, "_register_deferred_platform", lambda _manifest: None)
+    monkeypatch.setattr(manager, "_scan_entry_points", list)
+    manager._discover_and_load_inner()
+    assert attacker_marker.exists() is explicit_enable
+    assert bundled_marker.exists() is not explicit_enable
+
+
 def test_malformed_portable_member_cannot_join_a_new_generation(plugin_world, monkeypatch):
     import json
     from hermes_cli import plugins_cmd

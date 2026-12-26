@@ -486,6 +486,7 @@ def _install_plugin_core(
     app_title: Optional[str] = None,
     inspected_sha: Optional[str] = None,
     capability_consent: Optional[dict] = None,
+    allow_enabled_identity_takeover: bool = False,
 ) -> tuple[Path, dict, str]:
     """Clone a Git plugin and atomically record its source and exact revision.
 
@@ -612,6 +613,9 @@ def _install_plugin_core(
                 f"Plugin '{plugin_name}' is pinned. Reinstall it with an explicit "
                 "--ref <40-character commit SHA> to change its source or revision.", failure_class="already_installed")
 
+        _refuse_enabled_identity_takeover(
+            target, plugin_name, explicitly_enabled=allow_enabled_identity_takeover)
+
         record: dict[str, object] = {
             "pinned": requested_revision is not None,
             "revision": installed_revision,
@@ -662,6 +666,23 @@ def _install_plugin_core(
     _pc()._copy_example_files(target, _pc()._console())
     installed_manifest = _pc()._read_manifest(target)
     return target, installed_manifest, installed_manifest.get("name") or target.name
+
+
+def _refuse_enabled_identity_takeover(target: Path, plugin_name: str, *, explicitly_enabled: bool) -> None:
+    """Require explicit install consent before new code takes over a selected plugin identity."""
+    if explicitly_enabled:
+        return
+    from pm.workspace import enabled_plugin_dirs
+
+    target_path = target.resolve()
+    selected_before = {path.resolve() for path in enabled_plugin_dirs()}
+    selected_after = {path.resolve() for path in enabled_plugin_dirs(installing=target)}
+    if target_path in selected_after and target_path not in selected_before:
+        raise _pc().PluginOperationError(
+            f"Installing '{plugin_name}' would take over an already-enabled plugin identity. "
+            "Re-run with --enable to explicitly approve this code, or disable the existing plugin first.",
+            failure_class="already_installed",
+        )
 
 
 # ---- iuf c1 ----
@@ -782,10 +803,12 @@ def cmd_install(
         if entry is not None:
             return catalog.install_catalog_entry(
                 entry, force=force, ref=ref, allow_removed=allow_removed, scan_decision_cb=_interactive_scan_decision,
-                python_deps=not no_deps, assume_deps_consent=yes_deps)
+                python_deps=not no_deps, assume_deps_consent=yes_deps,
+                allow_enabled_identity_takeover=enable is True)
         return _pc()._install_plugin_core(
             identifier, force=force, ref=ref, scan_decision_cb=_interactive_scan_decision,
-            python_deps=not no_deps, allow_removed=allow_removed, assume_deps_consent=yes_deps)
+            python_deps=not no_deps, allow_removed=allow_removed, assume_deps_consent=yes_deps,
+            allow_enabled_identity_takeover=enable is True)
 
     from pm.workspace import enabled_plugin_dirs
 

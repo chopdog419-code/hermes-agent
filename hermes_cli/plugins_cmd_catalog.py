@@ -358,7 +358,8 @@ def install_catalog_entry(entry: PluginCatalogEntry, *, force: bool, ref: Option
                           allow_removed: bool = False, scan_decision_cb=None, python_deps: bool = True,
                           assume_deps_consent: bool = False, before_swap=None,
                           inspected_sha: Optional[str] = None, scan_notes: Optional[list] = None,
-                          capability_consent: Optional[dict] = None) -> tuple:
+                          capability_consent: Optional[dict] = None,
+                          allow_enabled_identity_takeover: bool = False) -> tuple:
     """``_install_plugin_core`` at the catalog pin (an explicit *ref* wins) + provenance recorded on the
     install-metadata record at the sha ACTUALLY checked out (a ``--ref`` install is not at the reviewed
     pin, so ``update_available`` must say so). *inspected_sha*: the commit an install dialog showed; the
@@ -374,7 +375,8 @@ def install_catalog_entry(entry: PluginCatalogEntry, *, force: bool, ref: Option
         python_deps=python_deps, assume_deps_consent=assume_deps_consent,
         allow_removed=allow_removed, before_swap=before_swap, app_title=entry.title or None,
         catalog={"name": entry.name, "repo": entry.repo, "tier": entry.tier, "pin": entry.sha},
-        inspected_sha=inspected_sha, capability_consent=capability_consent)
+        inspected_sha=inspected_sha, capability_consent=capability_consent,
+        allow_enabled_identity_takeover=allow_enabled_identity_takeover)
     return target, manifest, installed_name
 
 
