@@ -30,8 +30,11 @@ jobs:
       - name: Run tests/agent only
         env:
           HERMES_PYTHON: ${{ steps.setup.outputs.python-path }}
+       
         run: |
-  set -euo pipefail
+        set -euo pipefail
+          bash scripts/run_tests.sh tests/agent/
+    set -euo pipefail
   bash scripts/run_tests.sh tests/agent/
           set -euo pipefail
           bash scripts/run_tests.sh tests/agent/
