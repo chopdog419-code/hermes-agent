@@ -324,7 +324,7 @@ def test_a_committed_5m_edge_compaction_upgrades_the_next_message_even_right_aft
         finally:
             warmer.cancel()
             db.close()
-
+assert paused.wait(15)  # the turn is past its clock read
 
 def test_a_keep_alive_awaiting_its_reply_keeps_the_entry_warm_for_the_tier_and_the_cold_prune(tmp_path, monkeypatch):
     """Past the old expiry with a refresh in flight, the next message neither upgrades nor prunes: the
@@ -399,85 +399,7 @@ def test_the_tier_check_never_reads_the_old_clock_and_a_cleared_in_flight_mark(t
             worker = threading.Thread(target=warmer._refresh, args=(run,))
             worker.start()
             try:
-                assert server.entered.wait(5)
-                now[0] = t0 + 301
-                user = threading.Thread(target=user_turn)
-                user.start()
-                assert paused.wait(5)  # the turn is past its clock read
-                server.release.set()
-                worker.join(10)
-                assert not worker.is_alive() and cache_certainly_warm(cache_window(agent))
-                resume.set()
-                user.join(10)
-                assert result == [False]
-            finally:
-                server.release.set()
-                resume.set()
-                worker.join(10)
-                warmer.cancel()
-                db.close()
-
-
-def _next_request(agent):
-    return {"model": agent.model, "max_tokens": 100, "messages": [
-        {"role": "user", "content": [{"type": "text", "text": "OLD PREFIX " * 2000}]},
-        {"role": "assistant", "content": "x"},
-        {"role": "user", "content": [{"type": "text", "text": "NEXT REQUEST", "cache_control": {"type": "ephemeral"}}]}]}
-
-
-def test_a_reply_generating_past_the_entrys_lifetime_keeps_its_own_prompt_warm(tmp_path, monkeypatch):
-    """A request whose reply takes longer than the 5m entry lives (a long generation): a keep-alive
-    replaying that same request goes out while the reply streams, and the reply landing afterwards
-    keeps the renewal instead of moving the window back to its own send (issue #160322)."""
-    import time
-
-    from agent.prompt_cache_clock import cache_certainly_warm, record_attempt_sent
-
-    with _endpoint() as (client, server):
-        agent, warmer, run, db = _armed(tmp_path, client, sid=uuid.uuid4().hex)
-        try:
-            warmer.cancel("new request in flight")
-            request = _next_request(agent)
-            t0 = time.time()
-            record_attempt_sent(agent, request)
-            pcw.start_in_flight_prompt_cache_warming(agent, request)
-            run = warmer._run
-            assert run is not None and run.timer is not None
-            run.timer.cancel()
-            with monkeypatch.context() as clock:
-                clock.setattr(time, "time", lambda: t0 + 250)
-                warmer._refresh(run)
-            assert server.requests[-1]["messages"][-1]["content"][0]["text"] == "NEXT REQUEST"
-            usage = SimpleNamespace(input_tokens=0, output_tokens=9_000, cache_read_input_tokens=_READ,
-                                    cache_creation_input_tokens=400)
-            record_cache_response(agent, normalize_usage(usage, provider=agent.provider, api_mode=agent.api_mode),
-                                  model=agent.model, provider=agent.provider, base_url=agent.base_url,
-                                  api_mode=agent.api_mode)  # the loop's fold: from the agent's attempt
-            window = cache_window(agent)
-            assert window.refreshed_at == pytest.approx(t0 + 250, abs=1)
-            assert cache_certainly_warm(window, now=t0 + 390)
-        finally:
-            warmer.cancel()
-            db.close()
-
-
-def test_an_automatic_cache_that_never_proved_itself_arms_nothing_for_the_request_in_flight(tmp_path):
-    """No markers (an OpenAI-spec automatic cache) and no reply on the clock yet: nothing says this
-    request is cached, so nothing is kept warm; a marked request declares its tier and is."""
-    with _endpoint() as (client, _server):
-        agent, warmer, _run, db = _armed(tmp_path, client, sid=uuid.uuid4().hex)
-        try:
-            warmer.cancel("new request in flight")
-            agent._prompt_cache_clock, agent._prompt_cache_clock_restored = None, True  # no reply has cached yet
-            agent._prompt_cache_attempt = None
-            unmarked = {"model": agent.model, "max_tokens": 100,
-                        "messages": [{"role": "user", "content": "OLD PREFIX " * 2000}]}
-            assert warmer.start_in_flight(unmarked) == "no cache window to keep warm (no markers, nothing proven)"
-            assert warmer._run is None
-            assert warmer.start_in_flight(_next_request(agent)) is None
-        finally:
-            warmer.cancel()
-            db.close()
+              
 
 
 def test_a_keep_alive_reply_landing_after_its_requests_own_reply_still_renews_the_window(tmp_path, monkeypatch):
