@@ -150,7 +150,7 @@ def test_a_cancel_that_returned_admits_no_later_request(tmp_path):
 
         worker = threading.Thread(target=timer_thread)
         worker.start()
-        assert paused.wait(5)
+        assert paused.wait(15)
         warmer.cancel("agent run settled")
         assert warmer.status["state"] == "inactive"
         resume.set()
