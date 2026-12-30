@@ -112,10 +112,7 @@ for pivot, side in arm_pivots:
                          (25, -0.38 * side)):
         pivot.rotation_euler[1] = angle
         pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
-if scene.animation_data and scene.animation_data.action:
-    for fc in scene.animation_data.action.fcurves:
-        for key in fc.keyframe_points:
-            key.interpolation = "SINE"
+# Keep default interpolation for compatibility across Blender action APIs.
 
 # Camera and lighting.
 bpy.ops.object.camera_add(location=(6.2, -10.5, 5.2))
@@ -134,7 +131,10 @@ key.data.energy = 850
 key.data.shape = "DISK"
 key.data.size = 5
 
-scene.render.engine = "BLENDER_EEVEE_NEXT" if hasattr(bpy.types, "BLENDER_EEVEE_NEXT") else "BLENDER_EEVEE"
+try:
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+except TypeError:
+    scene.render.engine = "BLENDER_EEVEE"
 scene.render.resolution_x = 960
 scene.render.resolution_y = 960
 scene.render.resolution_percentage = 100
