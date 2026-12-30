@@ -1,0 +1,22 @@
+# Video brief template
+
+- Working title:
+- Channel:
+- Audience:
+- Topic:
+- Format: Shorts 9:16 / Long-form 16:9
+- Target duration:
+- Language:
+- Hook:
+- Script:
+- Shot list:
+- Voice and music:
+- Caption style:
+- Thumbnail concept:
+- Description:
+- Tags:
+- Synthetic-media disclosure: creator answer required when applicable
+- YouTube privacy: creator choice required
+- Credit estimate:
+- Review notes:
+- Approval status:
